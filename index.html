@@ -14,7 +14,7 @@ label,.pair>div{flex:1 1 145px;min-width:0}select,input{display:block;width:100%
 button,select,input{color:inherit;background:var(--card);padding:8px;border:1px solid var(--line);border-radius:7px;font:inherit;accent-color:var(--a)}
 button,select{cursor:pointer}table{width:100%;border-collapse:collapse}td,th{padding:6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
 .row{display:grid;grid-template-columns:27% 1fr 32%;align-items:center;gap:1%;font-size:14px;padding:5px 0}.row span:last-child{text-align:right}
-i{display:block;background:var(--bar);height:10px;border-radius:4px}.hit i{background:var(--a)}.hit{color:var(--a);font-weight:bold}svg{width:100%}
+i{display:block;background:var(--bar);height:10px;border-radius:4px}.hit i{background:var(--a)}.hit{color:var(--a);font-weight:bold}svg:not(.leaflet-zoom-animated){width:100%}
 
 body{font-family:"DM Sans",Arial,sans-serif;font-variant-numeric:tabular-nums}
 header{background:radial-gradient(circle at 92% 120%,#15796e 0 22%,transparent 22.2% 27%,#25656a 27.2% 27.5%,transparent 27.7%),#102f40;color:white;padding:clamp(20px,5vw,64px);border-radius:22px;margin-top:18px}
@@ -73,6 +73,7 @@ report(4,'Largest gain · '+names(extremes(change))+' '+pct(change[0][1])+'. Dec
 for(let i of [5,6]){
 let a=us.map(u=>{let t=U[u].filter(r=>r.t>0&&r.t<r.p*.1);return [u,i===5?days(U[u]):100*sum(t.map(r=>r.t))/sum(prices(t))]}).sort(desc),f=i===5?x=>fmt(x)+' days':pct
 report(i,(i===5?'Slowest':'Highest')+' · '+names(extremes(a))+' '+f(a[0][1])+' / '+(i===5?'Fastest':'Lowest')+' · '+names(extremes(a,true))+' '+f(a.at(-1)[1]),i===5?'Median time to contract':'Annual tax burden',i===5?'Campus / days':'Campus / total tax as % of total price',bars(a.map(([u,v])=>[u,v,[a[0][1],a.at(-1)[1]].includes(v)]),f))}
+for(let id of ['near','far'])$(id+'S').value=val(id)
 let markers=[]
 if(window.L){
 let map=L.map('map',{scrollWheelZoom:false}).setView([38,-96],4)
@@ -88,7 +89,7 @@ let sort=1,dir=-1
 function update(){
 let p=new URLSearchParams()
 document.querySelectorAll('select,input:not([type=range])').forEach(e=>p.set(e.id,e.value))
-history.replaceState(null,'','?'+p+location.hash)
+if(location.search!=='?'+p)history.replaceState(null,'','?'+p+location.hash)
 let ok=(id,x)=>val(id)==='Any'||val(id)===String(x),rows=good.filter(r=>ok('area',r.u)&&ok('year',r.y)&&ok('bed',r.b)&&ok('feature',r.f)&&r.p>=n('lo')&&r.p<=n('hi')&&r.l>=n('near')&&r.l<=n('far'))
 $('stats').innerHTML=rows.length?'<h2>'+money(median(rows))+' median · '+fmt(rows.length)+' sales</h2>':'<p>'+none+'</p>'
 let parts=Object.entries(group(rows,'c')).map(([c,a])=>[c,a.length,median(a),days(a)]).sort((a,b)=>dir*(sort?a[sort]-b[sort]:a[0].localeCompare(b[0])))
