@@ -1,31 +1,78 @@
-<!DOCTYPE html>
-<!-- A placeholder from the Home Sales template. Replace this file with your site's first page. -->
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Under construction</title>
-  <!-- An empty icon, so the browser doesn't log an error looking for favicon.ico -->
-  <link rel="icon" href="data:,">
-  <style>
-    :root { color-scheme: light dark; }
-    body {
-      max-width: 40rem;
-      margin: 0 auto;
-      padding: 3rem 1rem;
-      font-family: system-ui, sans-serif;
-      line-height: 1.5;
-    }
-    footer { margin-top: 3rem; font-size: 0.875rem; opacity: 0.75; }
-  </style>
-</head>
-<body>
-  <main>
-    <h1>This site is under construction</h1>
-    <p>It will show findings from the College-town home sales dataset.</p>
-  </main>
-  <footer>
-    <p>Data: College-town home sales dataset, version 1.0 (2026). University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Data collected March 2026.</p>
-  </footer>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus Atlas | College-town home sales</title>
+<style>
+body{margin:auto;max-width:1120px;padding:20px;font:16px/1.5 system-ui;background:var(--bg);color:var(--ink);--bg:#f4f6f5;--card:white;--ink:#142e39;--a:#007363;--bar:#91a9ba;--line:#ccd8da}
+.dark{--bg:#101c27;--card:#182d3c;--ink:#eefaff;--a:#61dfbf;--bar:#829cad;--line:#496278;color-scheme:dark}
+section,article{background:var(--card);padding:20px;margin:20px 0;border-radius:14px}
+a,strong,b{color:var(--a)}nav,.controls,.pair{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+label,.pair>div{flex:1 1 145px;min-width:0}select,input{display:block;width:100%;box-sizing:border-box}
+button,select,input{color:inherit;background:var(--card);padding:8px;border:1px solid var(--line);border-radius:7px;font:inherit;accent-color:var(--a)}
+button,select{cursor:pointer}table{width:100%;border-collapse:collapse}td,th{padding:6px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+.row{display:grid;grid-template-columns:27% 1fr 32%;align-items:center;gap:1%;font-size:14px;padding:5px 0}.row span:last-child{text-align:right}
+i{display:block;background:var(--bar);height:10px;border-radius:4px}.hit i{background:var(--a)}.hit{color:var(--a);font-weight:bold}svg{width:100%}
+</style>
+<nav><b>Campus Atlas</b><a href="#explore">Explore</a><a href="#q1">Markets</a><a href="#q7">Scenarios</a><a href="#insights">Insights</a><a href="#methods">Methods</a><button id="mode">Dark mode</button></nav>
+<header><h1>College-town home sales</h1>Explore 18 cities around 11 campuses.</header>
+<main id="app">Loading 35,442 home sales…</main>
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script>
+const $=id=>document.getElementById(id), params=new URLSearchParams(location.search),fmt=x=>x==null?'—':x.toLocaleString('en-US',{maximumFractionDigits:2}),money=x=>x==null?'—':'$'+fmt(x),pct=x=>fmt(x)+'%',num=(a,b)=>a-b
+function med(xs){let a=xs.slice().sort(num),k=a.length>>1;return !a.length?null:a.length%2?a[k]:(a[k-1]+a[k])/2}
+const sum=a=>a.reduce((x,y)=>x+y,0),prices=a=>a.map(r=>r.p),median=a=>med(prices(a)),mean=a=>sum(prices(a))/a.length,days=a=>med(a.map(r=>r.d).filter(x=>x!=null)),uniq=a=>[...new Set(a)].sort(),group=(a,k)=>Object.groupBy(a,r=>r[k]),short=s=>s.replace('The University of North Carolina at Chapel Hill','UNC Chapel Hill').replace('The Pennsylvania State University','Penn State').replace('University of Illinois Urbana-Champaign','Illinois').replace(/^(The )?University of /,'').replace('California, Davis','UC Davis').replace('Purdue University','Purdue')
+function theme(d){document.body.classList.toggle('dark',d);$('mode').textContent=d?'Light mode':'Dark mode';localStorage.theme=d?'dark':'light'}
+theme(localStorage.theme==='dark');$('mode').onclick=()=>theme(!document.body.classList.contains('dark'))
+const select=(id,title,list,v)=>'<label>'+title+'<select id="'+id+'">'+list.map(x=>'<option '+(String(x)===(params.get(id)??String(v))?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+const input=(id,title,v,type='number',max='')=>'<label>'+title+'<input id="'+id+'" type="'+type+'" min="0" '+max+' step="any" value="'+(params.has(id)?+params.get(id):v)+'"></label>',val=id=>$(id).value,n=id=>+val(id),controls=s=>'<div class="controls">'+s+'</div>'
+const titles=['','Which city costs the most?','Where does the mean exceed the median most?','How much do price limits change the order?','Which campuses gained ground?','How long to reach a contract?','Where is the tax burden highest?','Where are homes most affordable by bedroom count?','Which city moves fastest in your price range?','When do sales close?','How close can you live to campus?']
+const none='No matching sales. Try widening your selection.',axis=(t,x)=>'<h3>'+t+'</h3><small>'+x+'</small>',row=(k,g,v,h)=>'<div class="row '+(h?'hit':'')+'"><span>'+k+'</span><div>'+g+'</div><span>'+v+'</span></div>',bar=(x,m)=>'<i style="width:'+100*Math.abs(x||0)/(m||1)+'%"></i>'
+function bars(a,f){let m=Math.max(...a.map(z=>Math.abs(z[1])));return a.map(([k,x,h,s])=>row(short(k),bar(x,m),f(x)+(s||''),h)).join('')}
+function report(i,answer,title,labels,chart){$('r'+i).innerHTML='<p><strong>'+answer+'</strong></p>'+axis(title,labels)+chart}
+function extremes(a,low=false){let b=a.filter(x=>x[1]!=null),v=(low?Math.min:Math.max)(...b.map(x=>x[1]));return b.filter(x=>x[1]===v).map(x=>x[0])}
+const names=a=>a.map(short).join(', '),desc=(a,b)=>b[1]-a[1]
+async function start(){
+let res=await fetch('data/college_town_home_sales.csv')
+if(!res.ok)throw Error('CSV unavailable')
+let all=Papa.parse(await res.text(),{header:true,skipEmptyLines:'greedy'}).data.map(r=>({c:r.city+', '+r.state,u:r.university,p:+r.sale_price,y:r.sale_date.slice(0,4),m:+r.sale_date.slice(5,7),b:+r.beds,t:+r.tax_annual_amount,d:r.contract_date&&r.list_date?(Date.parse(r.contract_date)-Date.parse(r.list_date))/86400000:null,l:+r.miles_to_campus,f:r.has_basement===''?'Unknown':+r.has_basement?'Yes':'No',lat:+r.latitude,lon:+r.longitude}))
+let good=all.filter(r=>r.p>=10000&&r.p<=5000000),C=group(good,'c'),U=group(good,'u'),A=group(all,'c'),cities=Object.keys(C).sort(),us=Object.keys(U).sort(),years=uniq(all.map(r=>r.y).filter(Boolean)).reverse(),beds=uniq(all.map(r=>r.b)).sort(num)
+let choose=(id,t)=>select(id,t,['Any',...us]),city=(id,t,v)=>select(id,t,cities,v),range=(id,t,v)=>input(id,t,v,'number','max="16"')+input(id+'S',t+' slider',v,'range','max="16"')
+let sets={7:input('exact','Exact bedrooms',3),8:input('floor','Minimum ($)',200000)+input('cap','Maximum ($)',400000),9:city('town','City','Champaign, IL')+select('yr','Closing year',years,2025),10:select('camp','Campus',us,'University of Illinois Urbana-Champaign')+input('budget','Budget ($)',400000)+input('minbed','Minimum bedrooms',3)}
+$('app').innerHTML='<section id="explore"><h2>Explore the market</h2>'+controls(choose('area','Campus')+select('year','Year',['Any',...years])+select('bed','Bedrooms',['Any',...beds])+select('feature','Basement',['Any','Yes','No','Unknown'])+input('lo','Min price ($)',10000)+input('hi','Max price ($)',5000000))+controls(range('near','Min miles',0)+range('far','Max miles',16))+'<button id="reset">Reset filters</button><div id="stats"></div><div id="map"></div><div id="table"></div></section><section><h2>Compare cities</h2>All years · scoped prices'+controls(city('ca','City A','Champaign, IL')+city('cb','City B','Urbana, IL'))+'<div class="pair" id="compare"></div></section>'+titles.map((t,i)=>i?(i===1?'<h2>Market benchmarks</h2>Q1–Q6 use the full sample, independent of filters.':i===7?'<h2>Buyer scenarios</h2>Each question has its own settings.':'')+'<article id="q'+i+'"><b>Q'+i+'</b><h2>'+t+'</h2>'+controls(sets[i]||'')+'<div id="r'+i+'"></div></article>':'').join('')+'<section id="insights"></section><section id="methods"><h2>Data and methods</h2>We keep each listing ID, including repeated addresses. City includes state. Campus uses university. Prices include $10,000 through $5,000,000 except the all-row series in Q2, Q3 and Q9. Dates use sale_date for month and year. Missing dates are excluded only when needed. Days to contract equal contract date minus list date. Missing basement information stays unknown. Q6 divides total tax by total price for the same sales with positive tax below 10% of price. Distances are straight-line miles.<p><a href="https://github.com/uidfc-business-emerging-technologies/campustown-home-sales-starter/blob/main/docs/data_description_sheet.md">College-town home sales dataset, version 1.0 (2026)</a> · University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Collected March 2026.</p></section>'
+let q=cities.map(c=>[c,median(C[c])]).sort(desc),win=extremes(q)
+report(1,names(win)+' · '+money(q[0][1]),'Median sale price','City / USD',bars(q.map(([c,x])=>[c,x,win.includes(c)]),money))
+let gaps=cities.map(c=>[c,100*(mean(A[c])/median(A[c])-1),mean(A[c]),median(A[c])]).sort(desc),top=extremes(gaps),peak=Math.max(...gaps.flatMap(z=>z.slice(2)))
+report(2,names(top)+' · '+pct(gaps[0][1])+' above median. '+top.map(c=>'The highest sale in '+c+' is '+money(Math.max(...prices(A[c])))+'. Large transactions pull up the mean while the median depends on the middle sales.').join(' '),'All sales · mean vs. median','City / mean (top), median (bottom), relative gap',gaps.map(([c,g,x,y])=>row(c,bar(x,peak)+bar(y,peak),money(x)+' / '+money(y)+' · '+pct(g),top.includes(c))).join(''))
+let rank=G=>cities.slice().sort((a,b)=>mean(G[b])-mean(G[a])),raw=rank(A),clean=rank(C),moves=raw.map((c,i)=>[c,i+1,clean.indexOf(c)+1]),diff=moves.filter(([c,a,b])=>a!==b)
+report(3,diff.map(([c,a,b])=>c+(a>b?' up ':' down ')+Math.abs(a-b)).join(' · ')||'Ranks unchanged','Mean price rank · all vs. scoped','City / rank 1 (left) to 18 (right) · all → scoped',moves.map(([c,a,b])=>row(c,'<svg viewBox="0 0 190 24"><line x1="'+a*10+'" x2="'+b*10+'" y1="5" y2="19" stroke="currentColor" stroke-width="2"/><circle cx="'+a*10+'" cy="5" r="4" fill="var(--bar)"/><circle cx="'+b*10+'" cy="19" r="4" fill="currentColor"/></svg>',a+' → '+b,a!==b)).join(''))
+let change=us.map(u=>{let y=v=>median(U[u].filter(r=>r.y===v));return [u,100*(y('2025')/y('2024')-1)]}).sort(desc)
+report(4,'Largest gain · '+names(extremes(change))+' '+pct(change[0][1])+'. Declines · '+(change.filter(z=>z[1]<0).map(([u,v])=>short(u)+' '+pct(v)).join(', ')||'None'),'Median price change, 2024–25','Campus / absolute size of change (%) · signed values at right',bars(change.map(([u,v])=>[u,v,v<0||v===change[0][1]]),pct))
+for(let i of [5,6]){
+let a=us.map(u=>{let t=U[u].filter(r=>r.t>0&&r.t<r.p*.1);return [u,i===5?days(U[u]):100*sum(t.map(r=>r.t))/sum(prices(t))]}).sort(desc),f=i===5?x=>fmt(x)+' days':pct
+report(i,(i===5?'Slowest':'Highest')+' · '+names(extremes(a))+' '+f(a[0][1])+' / '+(i===5?'Fastest':'Lowest')+' · '+names(extremes(a,true))+' '+f(a.at(-1)[1]),i===5?'Median time to contract':'Annual tax burden',i===5?'Campus / days':'Campus / total tax as % of total price',bars(a.map(([u,v])=>[u,v,[a[0][1],a.at(-1)[1]].includes(v)]),f))}
+let sort=1,dir=-1
+function update(){
+let p=new URLSearchParams()
+document.querySelectorAll('select,input:not([type=range])').forEach(e=>p.set(e.id,e.value))
+history.replaceState(null,'','?'+p+location.hash)
+let ok=(id,x)=>val(id)==='Any'||val(id)===String(x),rows=good.filter(r=>ok('area',r.u)&&ok('year',r.y)&&ok('bed',r.b)&&ok('feature',r.f)&&r.p>=n('lo')&&r.p<=n('hi')&&r.l>=n('near')&&r.l<=n('far'))
+$('stats').innerHTML=rows.length?'<h2>'+money(median(rows))+' median · '+fmt(rows.length)+' sales</h2>':'<p>'+none+'</p>'
+let parts=Object.entries(group(rows,'c')).map(([c,a])=>[c,a.length,median(a),days(a)]).sort((a,b)=>dir*(sort?a[sort]-b[sort]:a[0].localeCompare(b[0])))
+$('table').innerHTML='<table><tr>'+['City','Sales','Median','Days'].map((x,i)=>'<th><button data-sort="'+i+'">'+x+'<svg width="12" style="width:12px" viewBox="0 0 12 16"><path fill="currentColor" opacity="'+(sort===i&&dir===1?1:.3)+'" d="M1 7L6 1L11 7Z"/><path fill="currentColor" opacity="'+(sort===i&&dir===-1?1:.3)+'" d="M1 9L6 15L11 9Z"/></svg></button></th>').join('')+'</tr>'+parts.map(([c,z,m,d])=>'<tr><td>'+c+'</td><td>'+fmt(z)+'</td><td>'+money(m)+'</td><td>'+fmt(d)+'</td></tr>').join('')+'</table>'
+$('compare').innerHTML=['ca','cb'].map(id=>'<div><h3>'+val(id)+'</h3><strong>'+money(median(C[val(id)]))+'</strong> median · '+fmt(C[val(id)].length)+' sales</div>').join('')
+for(let i of [7,8]){
+let f=i===7?money:x=>x==null?'—':fmt(x)+' days',a=cities.map(c=>{let t=C[c].filter(r=>i===7?r.b===n('exact'):r.p>=n('floor')&&r.p<=n('cap')&&r.d!=null);return [c,i===7?median(t):days(t),t.length]}).sort((a,b)=>(a[1]??Infinity)-(b[1]??Infinity)),best=extremes(a,true)
+report(i,best.length?names(best)+' · '+f(a[0][1]):none,i===7?'Median sale price':'Median time to contract','City / '+(i===7?'USD':'days')+' · sales used',bars(a.map(([c,x,z])=>[c,x,best.includes(c),' · '+fmt(z)]),f))}
+let months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),m=months.map((k,i)=>[k,A[val('town')].filter(r=>r.y===val('yr')&&r.m===i+1).length]),high=extremes(m)
+report(9,m.some(z=>z[1])?'Peak · '+names(high)+' with '+Math.max(...m.map(z=>z[1]))+' sales':none,'Closings by month · all prices','Month / sales',bars(m.map(([k,x])=>[k,x,high.includes(k)]),fmt))
+let t=U[val('camp')].filter(r=>r.p<=n('budget')&&r.b>=n('minbed')),dist=med(t.map(r=>r.l))
+report(10,t.length?fmt(dist)+' miles median · '+fmt(t.length)+' matching sales':'0 sales · '+none,'Median straight-line distance','Campus / miles · matching sales',bars([[val('camp'),dist,true,' · '+fmt(t.length)]],fmt))
+}
+$('table').onclick=e=>{let el=e.target.closest('button');if(el){let i=+el.dataset.sort;dir=i===sort?-dir:1;sort=i;update()}}
+$('reset').onclick=()=>{for(let id of ['area','year','bed','feature'])$(id).value='Any';$('lo').value=10000;$('hi').value=5000000;$('near').value=$('nearS').value=0;$('far').value=$('farS').value=16;update()}
+$('app').oninput=e=>{let id=e.target.id;if(['near','far','nearS','farS'].includes(id)){$(id.endsWith('S')?id.slice(0,-1):id+'S').value=e.target.value}update()}
+update()
+$('insights').innerHTML='<h2>Insights</h2><h3>P1 · What happens to the average?</h3><table><tr><th>City</th><th>All mean</th><th>Scoped mean</th></tr>'+gaps.slice(0,3).map(([c])=>'<tr><td>'+c+'</td><td>'+money(mean(A[c]))+'</td><td>'+money(mean(C[c]))+'</td></tr>').join('')+'</table><p>The source includes 35,442 sales. Forty prices fall below $10,000 and another 31 exceed $5 million. That leaves '+fmt(good.length)+' transactions for the main comparisons. Removing only 71 records may sound unimportant, but the effect depends on which statistic a reader uses. In '+top[0]+', the mean moves from '+money(mean(A[top[0]]))+' to '+money(mean(C[top[0]]))+' while the median moves from '+money(median(A[top[0]]))+' to '+money(median(C[top[0]]))+'. The table shows the three cities with the largest percentage gaps between their original means and medians.</p><p>A very expensive home adds its entire price to the numerator of an average. In a median calculation, that same sale occupies just one position in an ordered list. I would use the scoped median when discussing a typical purchase with a buyer. For a market analyst, the original values still matter because some expensive properties may be genuine luxury sales. Q3 keeps both rankings visible so readers can see exactly where the choice changes the order. Q9 also retains every dated closing because the question concerns activity, regardless of price.</p><h3>P2 · Working with a coding agent</h3><p>For this project I prefer using a coding agent to build the website. The biggest advantage is being able to connect one calculation to several parts of the page. In Q8, changing a budget has to update the city order, the number of usable sales, the highlighted bars and the written answer together. In a notebook I could get the grouped result in a few lines of pandas, but I would still need to build controls and decide how to keep those outputs consistent.</p><p>I would still choose a notebook for a quick audit. For example, I could use two small groupby tables to inspect which records disappear when I require both listing and contract dates. That distinction matters because a home can count toward the price comparison and still have no usable time on market. Another useful check is to set both ends of the price range to the same amount. That makes it easy to spot a strict inequality that silently drops a sale at the limit. The agent saves time on presentation, while the notebook makes the intermediate steps easier to inspect.</p>'
+if(location.hash)$(location.hash.slice(1))?.scrollIntoView()
+}
+start().catch(e=>{$('app').textContent='Could not load sales. Please refresh. '+e.message})
+</script></html>
