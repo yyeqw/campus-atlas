@@ -1,7 +1,11 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Campus Atlas | College-town home sales</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet"><style>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"><script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script><style>
+#map{height:350px;border-radius:14px;background:var(--bg);isolation:isolate}.dark .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.78)}.leaflet-tooltip{background:var(--card);color:var(--ink);border-color:var(--line);font:600 14px 'DM Sans',sans-serif}
+#marketbars{margin:20px 0}.row{border-bottom:1px solid var(--line);padding:8px 0}.row:hover{background:var(--bg)}.row>div{background:color-mix(in srgb,var(--bar) 12%,transparent);border-radius:5px}
+#q3 .row svg{display:block;max-height:46px}#q3 .row>div{background:repeating-linear-gradient(90deg,transparent 0 calc(5.263% - 1px),var(--line) calc(5.263% - 1px) 5.263%)}
+
 body{margin:auto;max-width:1120px;padding:20px;font:16px/1.5 system-ui;background:var(--bg);color:var(--ink);--bg:#f4f6f5;--card:white;--ink:#142e39;--a:#007363;--bar:#91a9ba;--line:#ccd8da}
 .dark{--bg:#101c27;--card:#182d3c;--ink:#eefaff;--a:#61dfbf;--bar:#829cad;--line:#496278;color-scheme:dark}
 section,article{background:var(--card);padding:20px;margin:20px 0;border-radius:14px}
@@ -49,7 +53,7 @@ let all=Papa.parse(await res.text(),{header:true,skipEmptyLines:'greedy'}).data.
 let good=all.filter(r=>r.p>=10000&&r.p<=5000000),C=group(good,'c'),U=group(good,'u'),A=group(all,'c'),cities=Object.keys(C).sort(),us=Object.keys(U).sort(),years=uniq(all.map(r=>r.y).filter(Boolean)).reverse(),beds=uniq(all.map(r=>r.b)).sort(num)
 let choose=(id,t)=>select(id,t,['Any',...us]),city=(id,t,v)=>select(id,t,cities,v),range=(id,t,v)=>input(id,t,v,'number','max="16"')+input(id+'S',t+' slider',v,'range','max="16"')
 let sets={7:input('exact','Exact bedrooms',3),8:input('floor','Minimum ($)',200000)+input('cap','Maximum ($)',400000),9:city('town','City','Champaign, IL')+select('yr','Closing year',years,2025),10:select('camp','Campus',us,'University of Illinois Urbana-Champaign')+input('budget','Budget ($)',400000)+input('minbed','Minimum bedrooms',3)}
-$('app').innerHTML='<section id="explore"><h2>Explore the market</h2>'+controls(choose('area','Campus')+select('year','Year',['Any',...years])+select('bed','Bedrooms',['Any',...beds])+select('feature','Basement',['Any','Yes','No','Unknown'])+input('lo','Min price ($)',10000)+input('hi','Max price ($)',5000000))+controls(range('near','Min miles',0)+range('far','Max miles',16))+'<button id="reset">Reset filters</button><div id="stats"></div><div id="map"></div><div id="table"></div></section><section><h2>Compare cities</h2>All years · scoped prices'+controls(city('ca','City A','Champaign, IL')+city('cb','City B','Urbana, IL'))+'<div class="pair" id="compare"></div></section>'+titles.map((t,i)=>i?(i===1?'<h2>Market benchmarks</h2>Q1–Q6 use the full sample, independent of filters.':i===7?'<h2>Buyer scenarios</h2>Each question has its own settings.':'')+'<article id="q'+i+'"><b>Q'+i+'</b><h2>'+t+'</h2>'+controls(sets[i]||'')+'<div id="r'+i+'"></div></article>':'').join('')+'<section id="insights"></section><section id="methods"><h2>Data and methods</h2>We keep each listing ID, including repeated addresses. City includes state. Campus uses university. Prices include $10,000 through $5,000,000 except the all-row series in Q2, Q3 and Q9. Dates use sale_date for month and year. Missing dates are excluded only when needed. Days to contract equal contract date minus list date. Missing basement information stays unknown. Q6 divides total tax by total price for the same sales with positive tax below 10% of price. Distances are straight-line miles.<p><a href="https://github.com/uidfc-business-emerging-technologies/campustown-home-sales-starter/blob/main/docs/data_description_sheet.md">College-town home sales dataset, version 1.0 (2026)</a> · University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Collected March 2026.</p></section>'
+$('app').innerHTML='<section id="explore"><h2>Explore the market</h2>'+controls(choose('area','Campus')+select('year','Year',['Any',...years])+select('bed','Bedrooms',['Any',...beds])+select('feature','Basement',['Any','Yes','No','Unknown'])+input('lo','Min price ($)',10000)+input('hi','Max price ($)',5000000))+controls(range('near','Min miles',0)+range('far','Max miles',16))+'<button id="reset">Reset filters</button><div id="stats"></div><h3>Campus map</h3><p>Select a point to filter the results. Select it again to clear. Zoom in to separate nearby campuses.</p><div id="map"></div><div id="marketbars"></div><div id="table"></div></section><section><h2>Compare cities</h2>All years · scoped prices'+controls(city('ca','City A','Champaign, IL')+city('cb','City B','Urbana, IL'))+'<div class="pair" id="compare"></div></section>'+titles.map((t,i)=>i?(i===1?'<h2>Market benchmarks</h2>Q1–Q6 use the full sample, independent of filters.':i===7?'<h2>Buyer scenarios</h2>Each question has its own settings.':'')+'<article id="q'+i+'"><b>Q'+i+'</b><h2>'+t+'</h2>'+controls(sets[i]||'')+'<div id="r'+i+'"></div></article>':'').join('')+'<section id="insights"></section><section id="methods"><h2>Data and methods</h2>We keep each listing ID, including repeated addresses. City includes state. Campus uses university. Prices include $10,000 through $5,000,000 except the all-row series in Q2, Q3 and Q9. Dates use sale_date for month and year. Missing dates are excluded only when needed. Days to contract equal contract date minus list date. Missing basement information stays unknown. Q6 divides total tax by total price for the same sales with positive tax below 10% of price. Distances are straight-line miles. Map points use the median latitude and longitude of scoped sales in each campus area. They represent market centers, not campus landmarks.<p><a href="https://github.com/uidfc-business-emerging-technologies/campustown-home-sales-starter/blob/main/docs/data_description_sheet.md">College-town home sales dataset, version 1.0 (2026)</a> · University of Illinois-Deloitte Foundation Center for Business Emerging Technologies. Collected March 2026.</p></section>'
 let q=cities.map(c=>[c,median(C[c])]).sort(desc),win=extremes(q)
 report(1,names(win)+' · '+money(q[0][1]),'Median sale price','City / USD',bars(q.map(([c,x])=>[c,x,win.includes(c)]),money))
 let gaps=cities.map(c=>[c,100*(mean(A[c])/median(A[c])-1),mean(A[c]),median(A[c])]).sort(desc),top=extremes(gaps),peak=Math.max(...gaps.flatMap(z=>z.slice(2)))
@@ -61,6 +65,17 @@ report(4,'Largest gain · '+names(extremes(change))+' '+pct(change[0][1])+'. Dec
 for(let i of [5,6]){
 let a=us.map(u=>{let t=U[u].filter(r=>r.t>0&&r.t<r.p*.1);return [u,i===5?days(U[u]):100*sum(t.map(r=>r.t))/sum(prices(t))]}).sort(desc),f=i===5?x=>fmt(x)+' days':pct
 report(i,(i===5?'Slowest':'Highest')+' · '+names(extremes(a))+' '+f(a[0][1])+' / '+(i===5?'Fastest':'Lowest')+' · '+names(extremes(a,true))+' '+f(a.at(-1)[1]),i===5?'Median time to contract':'Annual tax burden',i===5?'Campus / days':'Campus / total tax as % of total price',bars(a.map(([u,v])=>[u,v,[a[0][1],a.at(-1)[1]].includes(v)]),f))}
+let markers=[]
+if(window.L){
+let map=L.map('map',{scrollWheelZoom:false}).setView([38,-96],4)
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors · © CARTO'}).addTo(map)
+markers=us.map(u=>{
+let a=U[u],pt=[med(a.map(r=>r.lat)),med(a.map(r=>r.lon))]
+let dot=L.circleMarker(pt,{radius:8,color:'#fff',weight:2,fillOpacity:1}).addTo(map).bindTooltip(short(u))
+dot.on('click',()=>{$('area').value=val('area')===u?'Any':u;update()})
+return [u,dot]})
+map.fitBounds(markers.map(x=>x[1].getLatLng()),{padding:[24,24]})
+}
 let sort=1,dir=-1
 function update(){
 let p=new URLSearchParams()
@@ -69,6 +84,8 @@ history.replaceState(null,'','?'+p+location.hash)
 let ok=(id,x)=>val(id)==='Any'||val(id)===String(x),rows=good.filter(r=>ok('area',r.u)&&ok('year',r.y)&&ok('bed',r.b)&&ok('feature',r.f)&&r.p>=n('lo')&&r.p<=n('hi')&&r.l>=n('near')&&r.l<=n('far'))
 $('stats').innerHTML=rows.length?'<h2>'+money(median(rows))+' median · '+fmt(rows.length)+' sales</h2>':'<p>'+none+'</p>'
 let parts=Object.entries(group(rows,'c')).map(([c,a])=>[c,a.length,median(a),days(a)]).sort((a,b)=>dir*(sort?a[sort]-b[sort]:a[0].localeCompare(b[0])))
+markers.forEach(([u,d])=>d.setStyle({fillColor:val('area')===u?'#db5319':'#007363',radius:val('area')===u?12:8}))
+$('marketbars').innerHTML=parts.length?axis('Filtered median prices','City / USD')+bars(parts.map(([c,z,m])=>[c,m,m===Math.min(...parts.map(a=>a[2]))]),money):''
 $('table').innerHTML='<table><tr>'+['City','Sales','Median','Days'].map((x,i)=>'<th><button data-sort="'+i+'">'+x+'<svg width="12" style="width:12px" viewBox="0 0 12 16"><path fill="currentColor" opacity="'+(sort===i&&dir===1?1:.3)+'" d="M1 7L6 1L11 7Z"/><path fill="currentColor" opacity="'+(sort===i&&dir===-1?1:.3)+'" d="M1 9L6 15L11 9Z"/></svg></button></th>').join('')+'</tr>'+parts.map(([c,z,m,d])=>'<tr><td>'+c+'</td><td>'+fmt(z)+'</td><td>'+money(m)+'</td><td>'+fmt(d)+'</td></tr>').join('')+'</table>'
 $('compare').innerHTML=['ca','cb'].map(id=>'<div><h3>'+val(id)+'</h3><strong>'+money(median(C[val(id)]))+'</strong> median · '+fmt(C[val(id)].length)+' sales</div>').join('')
 for(let i of [7,8]){
